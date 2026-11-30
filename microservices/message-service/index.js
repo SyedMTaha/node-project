@@ -57,6 +57,11 @@ async function getChat(a, b) {
   if (!chatIds.has(chatroomId)) {
     let [rows] = await db.execute('SELECT chat_id FROM connections WHERE chatroom_id = ?', [chatroomId]);
     if (!rows[0]) {
+      const [participants] = await db.execute(
+        'SELECT user_xid FROM users WHERE user_xid IN (?, ?)',
+        [x, y]
+      );
+      if (participants.length !== 2) return null;
       try {
         await db.execute('INSERT INTO connections (chatroom_id, user_a_xid, user_b_xid) VALUES (?, ?, ?)', [chatroomId, x, y]);
       } catch (e) {
@@ -163,7 +168,7 @@ const DB_PENDING_SQL =
   'd.is_message_for AS `to`, d.text, d.sent_at AS sentAt, mm.media_id AS mediaId, ' +
   'mm.original_name AS mediaName, mm.mime_type AS mediaMimeType, mm.size_bytes AS mediaSize ' +
   'FROM direct_messages d JOIN users u ON u.user_xid = d.sender_xid ' +
-  'LEFT JOIN message_media mm ON mm.message_uid = d.msg_uid ' +
+  'LEFT JOIN message_media mm ON mm.message_uid = d.msg_uid AND mm.sent_at IS NOT NULL ' +
   'WHERE d.is_message_for = ? AND d.is_delivered = 0 ORDER BY d.sent_at LIMIT 500'; // index idx_dm_open
 
 // delete queue: rows flagged is_delivered = 1 are deleted in batches (one DELETE for up to DELETE_BATCH rows
@@ -349,7 +354,7 @@ socket.on('call', async ({ action, data, user }, reply) => {
       if ((!text && !mediaId) || !/^\d{9}$/.test(to)) return reply({ ok: false, error: 'need "to" (9-digit xid) and text or image' });
       if (to === user.xid) return reply({ ok: false, error: 'you cannot send a message to yourself' });
       const chat = await getChat(user.xid, to);
-      if (!chat) return reply({ ok: false, error: `no user with xid ${to}` });
+      if (!chat) return reply({ ok: false, error: 'No such user found.' });
       let attachment = null;
       if (mediaId) {
         const [[media]] = await db.execute(
@@ -372,6 +377,14 @@ socket.on('call', async ({ action, data, user }, reply) => {
         return reply({ ok: false, error: 'message request limit reached; wait for acceptance' });
       } else if (friendship.status === 'pending') {
         await db.execute('UPDATE friendships SET messages_sent = messages_sent + 1 WHERE friendship_id = ?', [friendship.id]);
+      }
+      if (mediaId) {
+        const [sent] = await db.execute(
+          `UPDATE message_media SET sent_at = CURRENT_TIMESTAMP(3)
+            WHERE media_id = ? AND sender_xid = ? AND recipient_xid = ? AND sent_at IS NULL AND downloaded_at IS NULL`,
+          [mediaId, user.xid, to]
+        );
+        if (!sent.affectedRows) return reply({ ok: false, error: 'image upload is no longer available' });
       }
       const msg = {
         uid: mediaId || randomUUID(), ...chat, from: user.xid, fromName: user.username,

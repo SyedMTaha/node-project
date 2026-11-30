@@ -458,6 +458,40 @@ is refused with `messaging this user was declined`.
 **[verified]** 2 Nov 2026: focused runtime test passed all of those cases with
 fresh Xids `000000057`, `000000058`, and `000000059`.
 
+## 10w. Media attachment and PM2 checks
+
+Run the local checks from the project root:
+```powershell
+npm test
+npm run build
+```
+
+**[verified]** 30 Nov 2026: unit tests passed (3 passed, 0 failed); syntax
+checks passed for 56 JavaScript files. Browser checks confirmed both send
+validation toasts, the login page sends a 9-digit Xid as `identifier`, and
+simulated messages from two Xids render only in the selected contact's thread.
+The login request was intercepted and used a dummy password; real database
+authentication and live multi-user delivery were not tested.
+
+Before starting the six PM2 processes, apply
+`db/2026-11-30-media-staging.sql` once to an existing database if
+`message_media.sent_at` is missing, verify Redis is reachable, and stop any
+manually started copies in their own terminals. Then follow `DEMO.md`.
+
+**[not run yet]** PM2 startup, image send/download/acknowledgement, local
+IndexedDB persistence after reload, and the full integration regression require
+the database migration and a working Redis endpoint.
+
+**[verified]** 30 Nov 2026: Messaging page (`gateway/demo.html`) saves chats and
+images in the browser's IndexedDB (`chat-practice-local-media`): rows appeared in
+both `messages` and `media`, each with `owner` = the logged-in Xid. The chat
+stayed after a page refresh and came back after logout and login. After the
+recipient clicked Save image, the server held no copy of the image. Logout
+button added next to Reconnect.
+
+**[not run yet]** "storage full" eviction (oldest images first, then the oldest
+50 messages); not easy to trigger by hand.
+
 ## 11. Troubleshooting
 
 | Symptom | Likely cause |

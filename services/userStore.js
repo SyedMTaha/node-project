@@ -8,6 +8,17 @@ exports.findByUsername = async (username) => {
   return rows[0] || null;
 };
 
+exports.findByXid = async (xid) => {
+  const [rows] = await db.execute(`SELECT ${COLS} FROM users WHERE user_xid = ?`, [xid]);
+  return rows[0] || null;
+};
+
+exports.findByLoginIdentifier = async (identifier) => {
+  const user = await exports.findByUsername(identifier);
+  if (user || !/^\d{9}$/.test(identifier)) return user;
+  return exports.findByXid(identifier);
+};
+
 // INSERT, then set the 9-digit xid from the new id (000000001, 000000002, ...), in one transaction
 // place = { country, city } at registration (task 1.5; nulls when unknown)
 exports.create = async (username, passwordHash, place = {}, role = 'user') => {

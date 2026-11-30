@@ -105,3 +105,44 @@ CREATE TABLE IF NOT EXISTS sessions (
 --    (shown to the new device when a login replaces this session). Run once as root.
 ALTER TABLE users    ADD COLUMN country CHAR(2) NULL, ADD COLUMN city VARCHAR(100) NULL;
 ALTER TABLE sessions ADD COLUMN country CHAR(2) NULL, ADD COLUMN city VARCHAR(100) NULL;
+
+-- 7. Message images are temporary and removed after recipient download.
+CREATE TABLE IF NOT EXISTS message_media (
+  media_id       CHAR(36)     NOT NULL,
+  message_uid    CHAR(36)     NOT NULL,
+  sender_xid     CHAR(9)      NOT NULL,
+  recipient_xid  CHAR(9)      NOT NULL,
+  original_name  VARCHAR(255) NOT NULL,
+  mime_type      ENUM('image/png', 'image/jpeg') NOT NULL,
+  size_bytes     INT UNSIGNED NOT NULL,
+  content        MEDIUMBLOB   NOT NULL,
+  created_at     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  sent_at        DATETIME(3)  NULL,
+  downloaded_at  DATETIME(3)  NULL,
+  PRIMARY KEY (media_id),
+  UNIQUE KEY uq_message_media_uid (message_uid),
+  KEY idx_message_media_recipient (recipient_xid, downloaded_at),
+  KEY idx_message_media_cleanup (downloaded_at),
+  KEY idx_message_media_staged (sent_at, created_at),
+  CONSTRAINT fk_message_media_sender FOREIGN KEY (sender_xid) REFERENCES users (user_xid),
+  CONSTRAINT fk_message_media_recipient FOREIGN KEY (recipient_xid) REFERENCES users (user_xid),
+  CONSTRAINT chk_message_media_size CHECK (size_bytes > 0 AND size_bytes <= 5242880)
+);
+
+-- Profile pictures persist until replaced or removed by the user.
+CREATE TABLE IF NOT EXISTS user_media (
+  user_xid       CHAR(9)     NOT NULL,
+  media_kind     ENUM('profile_picture') NOT NULL,
+  original_name  VARCHAR(255) NOT NULL,
+  mime_type      ENUM('image/png', 'image/jpeg') NOT NULL,
+  size_bytes     INT UNSIGNED NOT NULL,
+  content        MEDIUMBLOB   NOT NULL,
+  created_at     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+                              ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_xid, media_kind),
+  CONSTRAINT fk_user_media_user FOREIGN KEY (user_xid) REFERENCES users (user_xid),
+  CONSTRAINT chk_user_media_size CHECK (size_bytes > 0 AND size_bytes <= 5242880)
+);
+-- GRANT SELECT, INSERT, UPDATE, DELETE ON chat_practice.message_media TO 'chatapp'@'localhost';
+-- GRANT SELECT, INSERT, UPDATE, DELETE ON chat_practice.user_media TO 'chatapp'@'localhost';

@@ -1,16 +1,12 @@
 const { randomUUID } = require('crypto');
 const db = require('../services/db');
-
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const IMAGE_TYPES = new Set(['image/png', 'image/jpeg']);
+const { validateImage } = require('../services/imageValidation');
 
 function imageBody(req, res) {
-  if (!IMAGE_TYPES.has(req.headers['content-type']) || !Buffer.isBuffer(req.body)) {
-    res.status(415).json({ error: 'only PNG and JPEG images are supported' });
-    return null;
-  }
-  if (req.body.length === 0 || req.body.length > MAX_IMAGE_BYTES) {
-    res.status(413).json({ error: 'image must be between 1 byte and 5 MiB' });
+  const error = validateImage(req.headers['content-type'], req.body);
+  if (error) {
+    const status = error.includes('between 1 byte') ? 413 : 415;
+    res.status(status).json({ error });
     return null;
   }
   return req.body;
@@ -30,7 +26,10 @@ exports.uploadMessage = async (req, res, next) => {
       return res.status(400).json({ error: 'a different recipient xid is required' });
     }
     const [[user]] = await db.execute('SELECT user_xid FROM users WHERE user_xid = ?', [recipient]);
-    if (!user) return res.status(404).json({ error: 'recipient not found' });
+    if (!user) return res.status(404).json({ error: 'No such user found.' });
+    await db.execute(
+      'DELETE FROM message_media WHERE sent_at IS NULL AND created_at < CURRENT_TIMESTAMP(3) - INTERVAL 1 DAY'
+    );
     const mediaId = randomUUID();
     await db.execute(
       `INSERT INTO message_media
@@ -44,12 +43,24 @@ exports.uploadMessage = async (req, res, next) => {
   }
 };
 
+exports.cancelMessageUpload = async (req, res, next) => {
+  try {
+    await db.execute(
+      'DELETE FROM message_media WHERE media_id = ? AND sender_xid = ? AND sent_at IS NULL',
+      [req.params.mediaId, req.user.xid]
+    );
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+};
+
 exports.downloadMessage = async (req, res, next) => {
   try {
     const [[media]] = await db.execute(
       `SELECT original_name, mime_type, size_bytes, content
          FROM message_media
-        WHERE media_id = ? AND recipient_xid = ? AND downloaded_at IS NULL`,
+        WHERE media_id = ? AND recipient_xid = ? AND sent_at IS NOT NULL AND downloaded_at IS NULL`,
       [req.params.mediaId, req.user.xid]
     );
     if (!media) return res.status(404).json({ error: 'media not found or already downloaded' });
@@ -63,16 +74,26 @@ exports.downloadMessage = async (req, res, next) => {
 };
 
 exports.acknowledgeMessageDownload = async (req, res, next) => {
+  let connection;
   try {
-    const [result] = await db.execute(
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [result] = await connection.execute(
       'UPDATE message_media SET downloaded_at = CURRENT_TIMESTAMP(3) WHERE media_id = ? AND recipient_xid = ? AND downloaded_at IS NULL',
       [req.params.mediaId, req.user.xid]
     );
-    if (!result.affectedRows) return res.status(404).json({ error: 'media not found or already acknowledged' });
-    await db.execute('DELETE FROM message_media WHERE media_id = ? AND recipient_xid = ?', [req.params.mediaId, req.user.xid]);
+    if (!result.affectedRows) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'media not found or already acknowledged' });
+    }
+    await connection.execute('DELETE FROM message_media WHERE media_id = ? AND recipient_xid = ?', [req.params.mediaId, req.user.xid]);
+    await connection.commit();
     res.status(204).send();
   } catch (err) {
+    if (connection) await connection.rollback();
     next(err);
+  } finally {
+    if (connection) connection.release();
   }
 };
 

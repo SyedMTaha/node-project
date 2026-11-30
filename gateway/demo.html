@@ -7,19 +7,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Messaging Demo</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 20px auto; padding: 0 16px; }
+  body { font-family: system-ui, sans-serif; max-width: 980px; margin: 20px auto; padding: 0 16px; }
   .row { display: flex; gap: 8px; margin: 8px 0; align-items: center; flex-wrap: wrap; }
   .row input { flex: 1; padding: 6px; min-width: 0; }
-  .composer { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(180px, 1fr) auto auto; gap: 8px; align-items: center; }
-  .media-picker { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px dashed var(--field); border-radius: 8px; color: var(--muted); font-size: 13px; }
-  .media-picker input { max-width: 210px; padding: 0; border: 0; }
+  .chat-panel { display: flex; flex-direction: column; min-height: 65vh; }
+  .chat-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .chat-header h2 { margin-bottom: 4px; }
+  .chat-header .hint { margin-top: 0; }
+  .composer { display: grid; grid-template-columns: minmax(160px, 0.7fr) minmax(220px, 1fr) auto auto; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid var(--border); }
   .media-help { color: var(--muted); font-size: 12px; margin: 0; }
+  .file-picker { display: flex; min-width: 0; align-items: center; gap: 8px; }
+  .file-name { max-width: 180px; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
   .profile-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .profile-preview { display: none; width: 72px; height: 72px; object-fit: cover; border-radius: 50%; border: 2px solid var(--accent); }
-  @media (max-width: 720px) { .composer { grid-template-columns: 1fr; } .composer > * { width: 100%; box-sizing: border-box; } }
+  .online-list { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 12px; }
+  .online-contact { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: var(--border); }
+  .chat-messages { list-style: none; padding: 14px; margin: 0 0 14px; flex: 1; min-height: 220px; max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: color-mix(in srgb, var(--bg) 82%, var(--panel)); border: 1px solid var(--border); border-radius: 12px; }
+  .dm-message { display: flex; width: min(78%, 650px); align-items: flex-start; gap: 8px; border: 0; padding: 0; }
+  .dm-message.mine { align-self: flex-end; flex-direction: row-reverse; }
+  .dm-bubble { background: var(--panel); border: 1px solid var(--border); border-radius: 14px 14px 14px 4px; padding: 9px 12px; min-width: 80px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .dm-message.mine .dm-bubble { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); border-radius: 14px 14px 4px 14px; }
+  .dm-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .dm-status { position: static; flex: 0 0 auto; }
+  .dm-meta { min-width: 0; color: var(--muted); font-size: 12px; margin: 0; overflow-wrap: anywhere; }
+  .dm-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dm-attachment { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
+  .dm-image-name { max-width: min(240px, 100%); color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .dm-preview { display: block; max-width: min(240px, 100%); max-height: 240px; border-radius: 9px; margin-top: 8px; }
+  .dm-actions { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .media-gallery { display: flex; flex-wrap: wrap; gap: 10px; }
+  .saved-image { width: 110px; height: 110px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+  .icon-picker { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 40px; padding: 0; border: 1px solid var(--field); border-radius: 8px; color: var(--muted); cursor: pointer; }
+  .icon-picker:hover { color: var(--fg); border-color: var(--accent); }
+  .icon-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon-picker input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .icon-picker svg, #dmSend svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  #dmSend { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 40px; padding: 0; }
+  #activeChatTitle { margin: 0; }
+  .empty-chat { margin: auto; color: var(--muted); text-align: center; }
+  #friendships { display: flex; flex-direction: column; gap: 10px; }
+  .friendship-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }
+  .friendship-item.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .online-contact.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .friendship-label { min-width: 0; overflow-wrap: anywhere; }
+  .friendship-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+  .friendship-controls .alias-editor { margin: 0; }
   ul { list-style: none; padding: 0; }
-  li { border-bottom: 1px solid var(--border); padding: 6px 0; display: flex; gap: 8px; align-items: center; }
-  li .text { flex: 1; word-break: break-word; }
+  .alias-editor { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  @media (max-width: 720px) { .composer { grid-template-columns: minmax(0, 1fr) auto; } .composer > input { grid-column: 1 / -1; width: 100%; box-sizing: border-box; } .composer > .file-picker { grid-column: 1; } #dmSend { grid-column: 2; } .dm-message { width: 94%; } .chat-messages { max-height: 58vh; padding: 9px; } .friendship-item { grid-template-columns: auto minmax(0, 1fr); } .friendship-controls { grid-column: 2; justify-content: flex-start; } }
   .badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; color: #fff; white-space: nowrap; }
   .cache { background: #c0392b; } /* Redis */
   .db { background: #2471a3; }    /* MySQL */
@@ -70,30 +107,59 @@
 <div class="row">
   <span id="who" style="flex:1; align-self:center; color:var(--muted)"></span>
   <button id="connect">Reconnect</button>
+  <button id="logout" type="button">Logout</button>
 </div>
 <p id="status">Not connected</p>
 
 <section class="panel">
-  <h2>Profile picture</h2>
+  <h2>My profile picture</h2>
   <div class="profile-tools">
     <img id="profilePreview" class="profile-preview" alt="Your profile picture">
-    <label class="media-picker">Choose image <input id="profileImage" type="file" accept="image/png,image/jpeg" title="PNG or JPEG, maximum 5 MiB"></label>
+    <div class="file-picker">
+      <label class="icon-picker" title="Choose profile image">
+        <span class="sr-only">Choose profile image</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/><circle cx="12" cy="12" r="10"/></svg>
+        <input id="profileImage" type="file" accept="image/png,image/jpeg" title="PNG or JPEG, maximum 5 MiB">
+      </label>
+      <span id="profileImageName" class="file-name" aria-live="polite">No image selected</span>
+    </div>
     <button id="profileUpload">Upload picture</button>
   </div>
   <p class="media-help">PNG or JPEG, maximum 5 MiB. Your picture stays stored until replaced.</p>
 </section>
 
 <section class="panel">
-  <h2>Direct messages <small>1-to-1 by Xid · online: direct · offline: Redis, after 5 min MySQL</small></h2>
-  <p class="hint">Online now: <span id="onlineList">-</span></p>
+  <h2>Saved on this device <small>Your chats and images stay in this browser; the server deletes them once delivered</small></h2>
+  <p id="storageUsage" class="media-help"></p>
+  <div id="savedMedia" class="media-gallery"><span class="hint">No saved images yet.</span></div>
+</section>
+
+<section class="panel chat-panel">
+  <div class="chat-header">
+    <div>
+      <h2>Direct chat <small>one-to-one messages</small></h2>
+      <p id="activeChatTitle" class="hint">Choose a contact or enter their 9-digit Xid.</p>
+    </div>
+  </div>
+  <p class="hint">Online now:</p>
+  <div id="onlineList" class="online-list">-</div>
+  <ul id="inbox" class="chat-messages" aria-live="polite"></ul>
   <div class="composer">
-    <input id="dmTo" placeholder="To: 9-digit Xid (or click a name above)" maxlength="9" style="flex: 0 0 300px">
+    <input id="dmTo" placeholder="To: 9-digit Xid (or click a name above)" maxlength="9" inputmode="numeric">
     <input id="dmText" placeholder="Message" maxlength="500">
-    <label class="media-picker">Image <input id="dmImage" type="file" accept="image/png,image/jpeg" title="PNG or JPEG, maximum 5 MiB"></label>
-    <button id="dmSend">Send</button>
+    <div class="file-picker">
+      <label class="icon-picker" title="Attach image">
+        <span class="sr-only">Attach image</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21.4 11.1-8.5 8.5a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/></svg>
+        <input id="dmImage" type="file" accept="image/png,image/jpeg" title="PNG or JPEG, maximum 5 MiB">
+      </label>
+      <span id="dmImageName" class="file-name" aria-live="polite">No image selected</span>
+    </div>
+    <button id="dmSend" type="button" aria-label="Send message" title="Send message">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+    </button>
   </div>
   <p class="media-help">Optional PNG or JPEG image, maximum 5 MiB.</p>
-  <ul id="inbox"></ul>
 </section>
 
 <section class="panel">
@@ -117,10 +183,12 @@
 </section>
 -->
 
+<!-- Responses are hidden while the direct-chat interface is in use.
 <section class="panel">
   <h2>Responses <small>latest requests</small></h2>
   <ul id="log"></ul>
 </section>
+-->
 
 <script>window.SESSION_WATCH_SELF = true;</script>
 <script src="/session-watch.js"></script>
@@ -130,10 +198,178 @@
   let socket = null;
   let me = null;                // my token payload (set in connect)
   let friendshipRows = [];
-  const sentBadges = new Map(); // uid of a message I sent -> its badge (turns to "Delivered" on a receipt)
   const DM_LABEL = { direct: 'Direct', pending: 'Held in Redis', db: 'Stored in MySQL', delivered: '✓ Delivered' };
   const rows = new Map(); // message id -> <li>
+  const directMessages = [];
+  let activeConversation = null;
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+  const profileImages = new Map();
+
+  // ---------- Device storage (IndexedDB) ----------
+  // The server deletes a message once it is delivered and an image once it is downloaded, so this browser is
+  // the only place a conversation lives (like the phone's local storage in the mobile app).
+  // IndexedDB, not localStorage: localStorage holds about 5 MB of text only; IndexedDB stores Blobs and can
+  // use a large part of the free disk. Every record carries owner = my Xid, so two users who log in on the same
+  // browser never see each other's history.
+  //   messages: key [owner, uid]      one row per chat message (text, status, attachment info)
+  //   media:    key [owner, mediaId]  image Blobs (images I sent, and images I received and clicked "Save image")
+  const LOCAL_DB = 'chat-practice-local-media';
+  const LEGACY_OWNER = ''; // images saved by the old version of this page (no owner): shown to every user
+  const localImages = new Map(); // mediaId -> object URL of the image saved on this device (current user)
+  let localDbPromise = null;
+
+  function openLocalDb() {
+    if (localDbPromise) return localDbPromise;
+    localDbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(LOCAL_DB, 2); // version 2 adds owners and the messages store
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains('messages')) {
+          database.createObjectStore('messages', { keyPath: ['owner', 'uid'] }).createIndex('owner', 'owner');
+        }
+        if (!database.objectStoreNames.contains('media')) {
+          const media = database.createObjectStore('media', { keyPath: ['owner', 'mediaId'] });
+          media.createIndex('owner', 'owner');
+          if (database.objectStoreNames.contains('images')) { // version 1 store: copy its images, then drop it
+            request.transaction.objectStore('images').getAll().onsuccess = (event) => {
+              event.target.result.forEach((item) => media.put({ ...item, owner: LEGACY_OWNER, direction: 'received' }));
+              database.deleteObjectStore('images');
+            };
+          }
+        }
+      };
+      request.onblocked = () => window.toast('Close the other Messaging tabs, then refresh this one.');
+      request.onsuccess = () => {
+        const database = request.result;
+        database.onversionchange = () => database.close(); // a newer page version wants to upgrade
+        resolve(database);
+      };
+      request.onerror = () => { localDbPromise = null; reject(request.error); };
+    });
+    return localDbPromise;
+  }
+
+  // one transaction on one store; resolves with the result of the request fn returns, after the commit
+  async function idb(storeName, mode, fn) {
+    const database = await openLocalDb();
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction(storeName, mode);
+      const request = fn(transaction.objectStore(storeName));
+      transaction.oncomplete = () => resolve(request ? request.result : undefined);
+      transaction.onabort = () => reject(transaction.error || new Error('local storage write was cancelled'));
+    });
+  }
+
+  // put a record; when the browser quota is full, delete the oldest saved data and try again
+  async function putLocal(storeName, record) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await idb(storeName, 'readwrite', (store) => store.put(record));
+      } catch (error) {
+        if (!error || error.name !== 'QuotaExceededError' || attempt >= 5) throw error;
+        if (!(await evictOldest())) throw error;
+        window.toast('Device storage is full: the oldest saved images or messages were removed.');
+      }
+    }
+  }
+
+  // free space: the oldest image first (images are the big items), otherwise the oldest 50 messages
+  async function evictOldest() {
+    const images = await idb('media', 'readonly', (store) => store.getAll());
+    if (images.length) {
+      const oldest = images.reduce((a, b) => (b.savedAt < a.savedAt ? b : a));
+      await idb('media', 'readwrite', (store) => store.delete([oldest.owner, oldest.mediaId]));
+      return true;
+    }
+    const messages = await idb('messages', 'readonly', (store) => store.getAll());
+    if (!messages.length) return false;
+    const oldest = messages.sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt)).slice(0, 50);
+    await idb('messages', 'readwrite', (store) => { oldest.forEach((m) => store.delete([m.owner, m.uid])); });
+    return true;
+  }
+
+  // a chat message of the logged-in user (text, status and attachment info; image bytes live in "media")
+  function saveMessageLocally(message) {
+    const { owner, ...rest } = message;
+    return putLocal('messages', { ...rest, owner: me.xid })
+      .catch((error) => window.toast('Could not save the message on this device: ' + error.message));
+  }
+
+  // the history of the logged-in user, read before the socket connects
+  async function loadHistory() {
+    const saved = await idb('messages', 'readonly', (store) => store.index('owner').getAll(me.xid));
+    directMessages.length = 0;
+    saved.forEach((message) => directMessages.push(message));
+  }
+
+  async function saveImageLocally(media, blob, direction) {
+    await putLocal('media', {
+      owner: me.xid,
+      mediaId: media.mediaId,
+      name: media.name,
+      mimeType: media.mimeType,
+      direction, // 'sent' or 'received'
+      blob,
+      savedAt: Date.now(),
+    });
+  }
+
+  async function showStorageUsage() {
+    if (!navigator.storage || !navigator.storage.estimate) return;
+    const { usage, quota } = await navigator.storage.estimate();
+    const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1) + ' MB';
+    $('storageUsage').textContent = 'This browser is using ' + mb(usage || 0) + ' of about ' + mb(quota || 0) +
+      ' available. When it is full, the oldest images and messages are removed first.';
+  }
+
+  async function loadLocalImages() {
+    const images = (await idb('media', 'readonly', (store) => store.getAll()))
+      .filter((item) => item.owner === me.xid || item.owner === LEGACY_OWNER);
+    localImages.forEach((url) => URL.revokeObjectURL(url));
+    localImages.clear();
+    showStorageUsage().catch(() => {});
+    const gallery = $('savedMedia');
+    gallery.textContent = '';
+    if (!images.length) {
+      gallery.textContent = 'No saved images yet.';
+      gallery.className = 'media-gallery hint';
+      return;
+    }
+    gallery.className = 'media-gallery';
+    images.sort((a, b) => b.savedAt - a.savedAt).forEach((item) => {
+      const url = URL.createObjectURL(item.blob);
+      localImages.set(item.mediaId, url);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = item.name || 'image';
+      link.title = item.name || 'Saved image';
+      const image = document.createElement('img');
+      image.className = 'saved-image';
+      image.src = url;
+      image.alt = item.name || 'Saved chat image';
+      link.append(image);
+      gallery.append(link);
+    });
+  }
+
+  async function profileImageUrl(xid) {
+    if (profileImages.has(xid)) return profileImages.get(xid);
+    const response = await fetch('/api/media/profile/' + encodeURIComponent(xid), {
+      headers: { Authorization: 'Bearer ' + readToken() },
+    });
+    const url = response.ok ? URL.createObjectURL(await response.blob()) : null;
+    profileImages.set(xid, url);
+    return url;
+  }
+
+  async function setAvatar(avatar, xid) {
+    try {
+      const url = await profileImageUrl(xid);
+      if (url) avatar.src = url;
+    } catch (error) {
+      console.warn('Could not load profile image:', error.message);
+    }
+  }
 
   // one request through the gateway; resolves with { ok, data, error, meta }
   function call(event, data = {}) {
@@ -205,7 +441,7 @@
     try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return null; }
   }
 
-  function connect() {
+  async function connect() {
     const token = readToken();
     const user = token && tokenUser(token);
     if (!user) {
@@ -213,16 +449,26 @@
       const a = document.createElement('a');
       a.href = '/index.html'; a.textContent = 'Log in first'; a.style.color = '#6ea8fe';
       $('who').append(a);
+      $('logout').hidden = true;
       return;
     }
     me = user;
     $('who').textContent = 'Logged in as ' + user.username + ' · your Xid: ' + user.xid;
-    if (socket) socket.disconnect();
+    if (socket) { socket.ended = true; socket.disconnect(); }
+    // history first, so messages that arrive right after connecting are merged with it instead of duplicated
+    try {
+      await loadLocalImages();
+      await loadHistory();
+    } catch (error) {
+      window.toast('Could not read the chats saved on this device: ' + error.message);
+    }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // ask the browser not to evict our data
+    reopenLastConversation();
     socket = io(GATEWAY_URL, { auth: { token }, reconnection: false });
     $('status').textContent = 'Connecting...';
     socket.on('connect', () => {
       $('status').textContent = 'Connected, socket ' + socket.id;
-      reload(); refreshFriendships(); loadProfilePicture(me.xid);
+      refreshFriendships(); loadProfilePicture(me.xid);
     });
     socket.on('connect_error', (e) => {
       if (e.message === 'Session ended') return window.sessionEnded('ended', token); // task 1.4: old session refused
@@ -234,57 +480,176 @@
       $('status').textContent = 'Logged out.';
       window.sessionEnded(reason, token); // shared toast + login page
     });
-    socket.on('message', upsert);        // broadcast after any send
-    socket.on('message_edited', upsert); // broadcast after any edit
-    socket.on('dm', (m) => showDm(m, false, 'direct')); // a direct message for me
-    socket.on('dm:pending', (list, ack) => { // messages held while I was offline
-      list.forEach((m) => showDm(m, false, m.via === 'db' ? 'db' : 'pending', 'waited ' + Math.round((Date.now() - Date.parse(m.sentAt)) / 1000) + ' s'));
-      if (typeof ack === 'function') ack('received'); // tells the service it may delete them
+    socket.on('dm', (m) => addDm(m, false, 'direct')); // a direct message for me
+    socket.on('dm:pending', async (list, ack) => { // messages held while I was offline
+      // save them on this device first; only then tell the service it may delete its copy
+      await Promise.all(list.map((m) => addDm(m, false, m.via === 'db' ? 'db' : 'pending', 'waited ' + Math.round((Date.now() - Date.parse(m.sentAt)) / 1000) + ' s')));
+      if (typeof ack === 'function') ack('received');
     });
-    socket.on('dm:delivered', ({ uids }) => uids.forEach((u) => { // receipt: my held messages arrived
-      const b = sentBadges.get(u);
-      if (b) setDmStatus(b, 'delivered');
-    }));
+    socket.on('dm:delivered', ({ uids }) => {
+      directMessages.forEach((message) => {
+        if (message.mine && uids.includes(message.uid)) {
+          message.status = 'delivered'; message.note = '';
+          saveMessageLocally(message);
+        }
+      });
+      renderConversation();
+    });
     socket.on('friendship:request', () => refreshFriendships());
     socket.on('friendship:update', () => refreshFriendships());
     socket.on('presence:list', showOnline); // who is online right now
   }
 
-  $('connect').onclick = connect;
-  connect(); // connect right away with the login token
+  $('connect').onclick = () => connect();
+  $('logout').onclick = logout;
 
-  // direct messages: newest first, each line with a status badge
+  // Logout: end the session on the server (the gateway then closes this user's other tabs of this session),
+  // forget the token, go to the login page. Chats and images saved on this device are kept for this user.
+  async function logout() {
+    const token = readToken();
+    $('logout').disabled = true;
+    if (socket) { socket.ended = true; socket.disconnect(); }
+    $('status').textContent = 'Logging out...';
+    try {
+      if (token) await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+    } catch (error) {
+      console.warn('Logout request failed (the token is removed anyway):', error.message);
+    }
+    try { localStorage.removeItem('token'); } catch { /* storage blocked */ }
+    location.href = '/index.html';
+  }
+
+  // the chat that was open before the refresh (remembered per user in this browser)
+  const lastChatKey = () => 'lastChat:' + me.xid;
+  function rememberConversation() {
+    try {
+      if (activeConversation) localStorage.setItem(lastChatKey(), activeConversation);
+      else localStorage.removeItem(lastChatKey());
+    } catch { /* storage blocked: nothing reopens after a refresh */ }
+  }
+  function reopenLastConversation() {
+    let xid = null;
+    try { xid = localStorage.getItem(lastChatKey()); } catch { /* storage blocked */ }
+    if (!xid) return renderConversation();
+    const fromThem = directMessages.find((m) => !m.mine && m.from === xid);
+    openConversation(xid, fromThem && fromThem.fromName);
+  }
+
+  renderConversation();
+  connect(); // connect right away with the login token
+  $('dmImage').addEventListener('change', () => {
+    $('dmImageName').textContent = $('dmImage').files[0] ? $('dmImage').files[0].name : 'No image selected';
+  });
+  $('profileImage').addEventListener('change', () => {
+    $('profileImageName').textContent = $('profileImage').files[0] ? $('profileImage').files[0].name : 'No image selected';
+  });
+
+  // Keep each live thread separate in this page session; the backend only retains undelivered messages.
   function setDmStatus(b, status, note) {
-    b.className = 'badge ' + status;
+    b.className = 'badge dm-status ' + status;
     b.textContent = DM_LABEL[status] + (note ? ', ' + note : '');
   }
-  function showDm(m, mine, status, note) {
+  function peerFor(message) {
+    return message.from === me.xid ? message.to : message.from;
+  }
+  // show a message and save it on this device; resolves when it is saved
+  function addDm(message, mine, status, note) {
+    let record = directMessages.find((item) => item.uid === message.uid);
+    if (record) {
+      record.status = status;
+      record.note = note || '';
+    } else {
+      record = { ...message, mine, status, note: note || '' };
+      delete record.via; // only says where the server held it; the status badge already shows that
+      directMessages.push(record);
+    }
+    renderConversation();
+    return saveMessageLocally(record);
+  }
+  function renderConversation() {
+    const inbox = $('inbox');
+    inbox.textContent = '';
+    if (!activeConversation) {
+      const empty = document.createElement('li');
+      empty.className = 'empty-chat';
+      empty.textContent = 'Open a contact to see that conversation.';
+      inbox.append(empty);
+      return;
+    }
+    const messages = directMessages
+      .filter((message) => peerFor(message) === activeConversation)
+      .sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt));
+    if (!messages.length) {
+      const empty = document.createElement('li');
+      empty.className = 'empty-chat';
+      empty.textContent = 'No messages with this contact yet.';
+      inbox.append(empty);
+      return;
+    }
+    messages.forEach(renderDm);
+    inbox.scrollTop = inbox.scrollHeight;
+  }
+  function renderDm(m) {
     const li = document.createElement('li');
-    const t = document.createElement('span');
-    t.className = 'text';
-    t.textContent = (mine ? 'to ' + m.to : 'from ' + m.fromName + ' (' + m.from + ')') +
-      (m.text ? ': ' + m.text : '') + '  · chatid_' + String(m.chatId).padStart(2, '0');
+    li.className = 'dm-message ' + (m.mine ? 'mine' : 'received');
+    const avatar = document.createElement('img');
+    avatar.className = 'avatar';
+    avatar.alt = '';
+    setAvatar(avatar, m.mine ? me.xid : m.from);
+    const bubble = document.createElement('div');
+    bubble.className = 'dm-bubble';
+    const sender = document.createElement('div');
+    sender.className = 'dm-meta';
+    sender.textContent = m.mine ? 'You' : m.fromName;
+    const body = document.createElement('div');
+    body.className = 'dm-copy';
+    body.textContent = m.text || '';
     const b = document.createElement('span');
-    setDmStatus(b, status, note);
-    li.append(t, b);
+    setDmStatus(b, m.status, m.note);
+    const header = document.createElement('div');
+    header.className = 'dm-header';
+    header.append(sender, b);
+    bubble.append(header);
+    if (body.textContent) bubble.append(body);
     if (m.attachment) {
-      const attachment = document.createElement('span');
-      attachment.className = 'text';
-      attachment.textContent = 'image: ' + m.attachment.name + ' (' + m.attachment.sizeBytes + ' bytes)';
-      li.append(attachment);
-      if (!mine) {
+      const actions = document.createElement('div');
+      actions.className = 'dm-actions';
+      const attachment = document.createElement('div');
+      attachment.className = 'dm-attachment';
+      const localUrl = localImages.get(m.attachment.mediaId);
+      if (localUrl) { // saved on this device: show it
+        const image = document.createElement('img');
+        image.className = 'dm-preview';
+        image.src = localUrl;
+        image.alt = m.attachment.name;
+        attachment.append(image);
+      } else if (!m.mine && !m.imageSaved) { // still on the server until I save it
         const download = document.createElement('button');
         download.type = 'button';
-        download.textContent = 'Download image';
-        download.onclick = () => downloadAttachment(m.attachment, download);
-        li.append(download);
+        download.textContent = 'Save image';
+        download.onclick = () => downloadAttachment(m, download);
+        attachment.append(download);
+      } else { // was saved here, but removed when storage was full (or sent before this page kept images)
+        const gone = document.createElement('span');
+        gone.className = 'dm-image-name';
+        gone.textContent = 'Image not on this device any more';
+        attachment.append(gone);
       }
+      const imageName = document.createElement('span');
+      imageName.className = 'dm-image-name';
+      imageName.textContent = m.attachment.name;
+      attachment.append(imageName);
+      actions.append(attachment);
+      actions.dataset.mediaId = m.attachment.mediaId;
+      bubble.append(actions);
     }
-    if (mine) sentBadges.set(m.uid, b);
-    $('inbox').prepend(li);
+    li.append(avatar, bubble);
+    $('inbox').append(li);
   }
 
-  async function downloadAttachment(media, button) {
+  // received image: download it, save it on this device, THEN tell the server it may delete its copy
+  async function downloadAttachment(message, button) {
+    const media = message.attachment;
     button.disabled = true;
     const token = readToken();
     try {
@@ -293,22 +658,22 @@
       });
       if (!response.ok) throw new Error((await response.json()).error || 'download failed');
       const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = media.name || 'image';
-      link.click();
-      const image = document.createElement('img');
-      image.src = url;
-      image.alt = media.name;
-      image.style.maxWidth = '240px';
-      image.style.maxHeight = '240px';
-      button.replaceWith(image);
+      await saveImageLocally(media, blob, 'received');
+      message.imageSaved = true;
+      await saveMessageLocally(message);
       const ack = await fetch('/api/media/' + encodeURIComponent(media.mediaId) + '/downloaded', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token },
       });
-      if (!ack.ok) throw new Error('download acknowledgement failed');
+      if (!ack.ok) window.toast('Image saved on this device, but the server copy was not deleted.');
+      await loadLocalImages();
+      renderConversation(); // the bubble now shows the saved image
+      const link = document.createElement('a'); // also offer it as a normal file download
+      link.href = localImages.get(media.mediaId);
+      link.download = media.name || 'image';
+      document.body.append(link);
+      link.click();
+      link.remove();
     } catch (error) {
       button.disabled = false;
       window.toast(error.message);
@@ -323,10 +688,19 @@
     others.forEach((u) => {
       const c = document.createElement('button');
       c.type = 'button'; c.className = 'chip';
-      c.textContent = u.username + ' (' + u.xid + ')';
-      c.onclick = () => { $('dmTo').value = u.xid; $('dmText').focus(); };
+      c.classList.add('online-contact');
+      c.dataset.xid = u.xid;
+      const avatar = document.createElement('img');
+      avatar.className = 'avatar';
+      avatar.alt = '';
+      setAvatar(avatar, u.xid);
+      const label = document.createElement('span');
+      label.textContent = u.username;
+      c.append(avatar, label);
+      c.onclick = () => openConversation(u.xid, u.username);
       box.append(c);
     });
+    markActiveConversation();
   }
 
   async function refreshFriendships() {
@@ -342,20 +716,30 @@
     }
     friendshipRows.forEach((f) => {
       const li = document.createElement('li');
+      li.className = 'friendship-item';
+      li.dataset.xid = f.xid;
       const label = document.createElement('span');
-      label.className = 'text';
+      label.className = 'friendship-label';
       const display = f.alias || f.username;
       label.textContent = display + ' (' + f.xid + ') · ' + f.status +
         (f.status === 'pending' && f.requester === me.xid ? ' · ' + f.remaining + ' message(s) left' : '');
-      li.append(label);
+      const avatar = document.createElement('img');
+      avatar.className = 'avatar';
+      avatar.alt = '';
+      setAvatar(avatar, f.xid);
+      li.append(avatar, label);
+      const controls = document.createElement('div');
+      controls.className = 'friendship-controls';
       if (f.status === 'pending' && f.requester !== me.xid) {
         const accept = document.createElement('button');
+        accept.type = 'button';
         accept.textContent = 'Accept';
         accept.onclick = () => updateFriendship('accept', f.xid);
         const decline = document.createElement('button');
+        decline.type = 'button';
         decline.textContent = 'Decline';
         decline.onclick = () => updateFriendship('decline', f.xid);
-        li.append(accept, decline);
+        controls.append(accept, decline);
       }
       if (f.status === 'accepted') {
         const editor = document.createElement('span');
@@ -371,8 +755,8 @@
         save.onclick = async (event) => {
           event.stopPropagation();
           const result = await call('message:alias', { xid: f.xid, alias: aliasInput.value });
-          logResponse('alias for ' + f.xid, result);
           if (result.ok) refreshFriendships();
+          else window.toast(result.error || 'Could not save alias.');
         };
         const clear = document.createElement('button');
         clear.type = 'button';
@@ -381,33 +765,65 @@
           event.stopPropagation();
           aliasInput.value = '';
           const result = await call('message:alias', { xid: f.xid, alias: '' });
-          logResponse('alias cleared for ' + f.xid, result);
           if (result.ok) refreshFriendships();
+          else window.toast(result.error || 'Could not clear alias.');
         };
         editor.append(aliasInput, save, clear);
-        li.append(editor);
+        controls.append(editor);
       }
+      if (controls.childElementCount) li.append(controls);
       li.onclick = (event) => {
-        if (event.target.closest('.alias-editor')) return;
+        if (event.target.closest('.friendship-controls')) return;
         if (f.status === 'accepted') {
-          $('dmTo').value = f.xid;
-          $('dmText').focus();
-          updateComposerState();
+          openConversation(f.xid, display);
         }
       };
       box.append(li);
     });
+    markActiveConversation();
     updateComposerState();
   }
 
   async function updateFriendship(action, xid) {
     const r = await call('message:' + action, { xid });
-    logResponse(action + ' request ' + xid, r);
     if (r.ok) refreshFriendships();
+    else window.toast(r.error || 'Could not update the request.');
+  }
+
+  function openConversation(xid, name) {
+    activeConversation = xid;
+    $('dmTo').value = xid;
+    $('activeChatTitle').textContent = 'Chat with ' + (name || xid);
+    rememberConversation();
+    markActiveConversation();
+    renderConversation();
+    updateComposerState();
+    $('dmText').focus();
+  }
+
+  function markActiveConversation() {
+    document.querySelectorAll('.online-contact, .friendship-item').forEach((contact) => {
+      contact.classList.toggle('active', contact.dataset.xid === activeConversation);
+    });
   }
 
   function updateComposerState() {
     const to = $('dmTo').value.trim();
+    if (/^\d{9}$/.test(to)) {
+      if (activeConversation !== to) {
+        activeConversation = to;
+        $('activeChatTitle').textContent = 'Chat with ' + to;
+        rememberConversation();
+        markActiveConversation();
+        renderConversation();
+      }
+    } else if (activeConversation) {
+      activeConversation = null;
+      $('activeChatTitle').textContent = 'Choose a contact or enter their 9-digit Xid.';
+      rememberConversation();
+      markActiveConversation();
+      renderConversation();
+    }
     const f = friendshipRows.find((row) => row.xid === to);
     const blocked = f && (f.status === 'declined' ||
       (f.status === 'pending' && (f.requester !== me.xid || f.remaining <= 0)));
@@ -419,31 +835,62 @@
   $('dmSend').onclick = async () => {
     const to = $('dmTo').value.trim(), text = $('dmText').value.trim();
     const image = $('dmImage').files[0];
-    if (!to || (!text && !image)) return;
+    if (!text && !image) return window.toast('Please enter a message.');
+    if (!to) return window.toast('Please enter an Xid.');
+    if (!/^\d{9}$/.test(to)) return window.toast('Please enter a valid 9-digit Xid.');
     if (image && (!['image/png', 'image/jpeg'].includes(image.type) || image.size > MAX_IMAGE_BYTES)) {
       return window.toast('Choose a PNG or JPEG image up to 5 MiB.');
     }
     let mediaId = null;
-    if (image) {
-      const upload = await fetch('/api/media?to=' + encodeURIComponent(to), {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + readToken(), 'Content-Type': image.type, 'X-File-Name': image.name },
-        body: image,
-      });
-      const uploadData = await upload.json();
-      if (!upload.ok) return window.toast(uploadData.error || 'image upload failed');
-      mediaId = uploadData.mediaId;
-    }
-    const r = await call('message:direct', { to, text, mediaId });
-    logResponse('direct to ' + to, r);
-    if (r.ok) {
-      showDm(r.data, true, (r.meta && r.meta.source) || 'direct');
+    $('dmSend').disabled = true;
+    try {
+      if (image) {
+        const upload = await fetch('/api/media?to=' + encodeURIComponent(to), {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + readToken(), 'Content-Type': image.type, 'X-File-Name': image.name },
+          body: image,
+        });
+        const uploadData = await upload.json();
+        if (!upload.ok) throw new Error(uploadData.error || 'image upload failed');
+        mediaId = uploadData.mediaId;
+      }
+      const r = await call('message:direct', { to, text, mediaId });
+      if (!r.ok) {
+        if (mediaId) {
+          await fetch('/api/media/' + encodeURIComponent(mediaId), {
+            method: 'DELETE',
+            headers: { Authorization: 'Bearer ' + readToken() },
+          });
+        }
+        window.toast(r.error || 'Message could not be sent.');
+        refreshFriendships();
+        updateComposerState();
+        return;
+      }
+      if (image) { // my own image: keep it on this device so the chat still shows it after a refresh
+        try {
+          await saveImageLocally(r.data.attachment, image, 'sent');
+          r.data.imageSaved = true;
+          await loadLocalImages();
+        } catch (error) {
+          window.toast('Sent, but the image could not be saved on this device: ' + error.message);
+        }
+      }
+      addDm(r.data, true, (r.meta && r.meta.source) || 'direct');
       $('dmText').value = '';
       $('dmImage').value = '';
+      $('dmImageName').textContent = 'No image selected';
       refreshFriendships();
-    } else {
-      refreshFriendships();
-      updateComposerState();
+    } catch (error) {
+      if (mediaId) {
+        await fetch('/api/media/' + encodeURIComponent(mediaId), {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer ' + readToken() },
+        }).catch((cleanupError) => console.error('Failed to remove staged image:', cleanupError.message));
+      }
+      window.toast(error.message);
+    } finally {
+      $('dmSend').disabled = false;
     }
   };
 
@@ -471,6 +918,10 @@
     const data = await response.json();
     if (!response.ok) return window.toast(data.error || 'profile picture upload failed');
     $('profileImage').value = '';
+    $('profileImageName').textContent = 'No image selected';
+    const oldImage = profileImages.get(me.xid);
+    if (oldImage) URL.revokeObjectURL(oldImage);
+    profileImages.delete(me.xid);
     loadProfilePicture(me.xid);
   };
 

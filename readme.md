@@ -1,4 +1,4 @@
-HTTP vs WEBSOCKETS:
+cHTTP vs WEBSOCKETS:
 half duplex - full duplex
 request/response cycle - request/hand shake synced live communication
 one way - two way 
@@ -40,7 +40,7 @@ websocket/index.js - Handles WebSocket connections and messages
 - 19. Fill first (connection based on the socket limit )
 - 20. Reverse proxy (HTTP proxy, WS proxy, Socket.io proxy)
 - 21. Plausibale (New connections spilling to the next instance) ?
-- 22. caveat ?
+- 22. caveat (warning)
 - 23. Multiple Sockets 
 - 24. Commands for network request (HTTP): Invoke-RestMethod & curl.exe
 - 25. Long Pooling (request over HTTP repeatedly by user) ?
@@ -54,34 +54,38 @@ websocket/index.js - Handles WebSocket connections and messages
 - 33. Redis (in app cache memory)
 - 34. Redis cloud
 - 35. SQL Workbench 
-- 36. Dgram ()
-- 37. TTL (time to live)
-- 38. Heartbeat ()
-- 39. port 3000 (TCP - Load balancer)
-- 40. port 3001,3002,3003 (instances)
-- 41. port 4000 UDP (heartbeat)
-- 42. port 6100 TCP (socket gateway)
-- 43. port 6000 (X11)
-- 44. query cost (MySql different query have different cost )
-- 45. Terminal $env: UDP_Heartbeat: instances send UDP packet, Rate_limiter: off register and login, Queue_Max: wait for new connection  , SG_port: socket gateway port   , Gateway: url, Pending_Max: msg wait in redis, Mover_interval: check for old msg, Delete_every: empty DB & Redis  
-- 46. Hashing/Encryption (bycrypt version 2b + 10 cost 2^10 rounds & random salt 16 random bytes)
-- 47. Alias 
-- 48. AWS Bucket
-- 49. Binlog (binary log in MySQL)
-- 50. DB-IP
-- 51. MMDB (max mind database IP address lookup )
-- 52. Proxy 39.32.0.1 (Pakistan) & 8.8.8.8 (US)
-- 53. Cloudfare tunnel for public IP
-- 54. MySQL MediumBLOB (Binary large object)
-- 55. Mime type (String value for BLOB)
-- 56. PM2 (Process Manager for node.js)
-- 57. UDID (Unique device identifier)
-- 58. Stored Procedures in MySql 
-- 59. Collation in stored procedures
-- 60. Find in whole directory CTRL + SHIFT + F
-- 61. Go to line CTRL + P + : + line number 
-- 62. Code commit check
-- 63. 
+- 36. Dgram (node module & UDP is a protocol)
+- 37. TCP (for connection building, delivery confirmed, handshake first, eg. API, emails, chats)
+- 38. UDP (no handshake, delivery not confirmed, data can be lost, use heartbeats to identify, eg. live calls, live streaming, online games )
+- 39. TTL (time to live)
+- 40. Heartbeat ()
+- 41. port 3000 (TCP - Load balancer)
+- 42. port 3001,3002,3003 (instances)
+- 43. port 4000 UDP (heartbeat)
+- 44. port 6100 TCP (socket gateway)
+- 45. port 6000 (X11)
+- 46. query cost (MySql different query have different cost )
+- 47. Terminal $env: UDP_Heartbeat: instances send UDP packet, Rate_limiter: off register and login, Queue_Max: wait for new connection  , SG_port: socket gateway port   , Gateway: url, Pending_Max: msg wait in redis, Mover_interval: check for old msg, Delete_every: empty DB & Redis  
+- 48. Hashing/Encryption (bycrypt version 2b + 10 cost 2^10 rounds & random salt 16 random bytes)
+- 49. Alias 
+- 50. AWS Bucket
+- 51. Binlog (binary log in MySQL)
+- 52. DB-IP
+- 53. MMDB (max mind database IP address lookup )
+- 54. Proxy 39.32.0.1 (Pakistan) & 8.8.8.8 (US)
+- 55. Cloudfare tunnel for public IP
+- 56. MySQL MediumBLOB (Binary large object)
+- 57. Mime type (String value for BLOB)
+- 58. PM2 (Process Manager for node.js)
+- 59. UDID (Unique device identifier)
+- 60. Stored Procedures in MySql 
+- 61. Collation in stored procedures
+- 62. Find in whole directory CTRL + SHIFT + F
+- 63. Go to line CTRL + P + : + line number or CTRL + G
+- 63. Code commit check
+- 64. Ingress (the entry gate of the production Kubernetes cluster)
+- 65. IndexedDB (any type, variable space based free disk space, asynchronous )
+- 66. Localstorage (JSON format, only 5 MB, synchronous)
 
 
 
@@ -114,4 +118,5 @@ Sprint 30: (16 NOV - 3 DEC)
 - Join via group link issue
 - Fetching friend list issue
 - App notification issue
-- 
+- Call push notification issue
+- Call reject issue user is busy

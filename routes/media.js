@@ -9,6 +9,7 @@ router.use(authenticate);
 router.post('/', imageBody, controller.uploadMessage);
 router.post('/profile', imageBody, controller.uploadProfile);
 router.get('/profile/:xid', controller.downloadProfile);
+router.delete('/:mediaId', controller.cancelMessageUpload);
 router.get('/:mediaId', controller.downloadMessage);
 router.post('/:mediaId/downloaded', controller.acknowledgeMessageDownload);
 

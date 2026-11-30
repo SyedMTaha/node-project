@@ -30,13 +30,14 @@
     .topnav a:hover { background: var(--border); }
     .topnav a.active { background: var(--accent); color: #fff; }
     .topnav .theme-btn { margin-left: auto; font-weight: 600; }
+    #username { width: min(380px, calc(100vw - 48px)); box-sizing: border-box; }
   </style>
 
   <!-- Login section -->
   <div id="auth">
     <h3>Login or Register</h3>
     <p id="ended" role="status" style="display:none; padding:8px 12px; border-radius:6px; background:#fde2e2; color:#7f1d1d;"></p>
-    <input id="username" placeholder="Username" />
+    <input id="username" placeholder="Username or Xid (9 digits)" autocomplete="username" maxlength="100" />
 
     <span style="position:relative; display:inline-block;">
     <input id="password" type="password" placeholder="Password" style="padding-right:32px;" />
@@ -149,13 +150,17 @@ setInterval(() => {
 
     // ---------- Auth ----------
     async function authRequest(path) {
+      const account = document.getElementById('username').value.trim();
+      const body = { password: document.getElementById('password').value };
+      if (path === 'register') body.username = account;
+      else {
+        body.identifier = account;
+        body.username = account;
+      }
       const res = await fetch('/api/auth/' + path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: document.getElementById('username').value,
-          password: document.getElementById('password').value,
-        }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) return window.toast(data.error); // e.g. "Username already taken", "Invalid username or password"
@@ -166,8 +171,18 @@ setInterval(() => {
     }
     const login = () => authRequest('login');
     const register = () => authRequest('register');
+    document.getElementById('username').addEventListener('input', (event) => {
+      const input = event.currentTarget;
+      if (/^\d+$/.test(input.value) && input.value.length > 9) input.value = input.value.slice(0, 9);
+    });
 
-    function logout() {
+    // end the session on the server too (same as the Messaging page), then forget the token
+    async function logout() {
+      try {
+        if (token) await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+      } catch (error) {
+        console.warn('Logout request failed (the token is removed anyway):', error.message);
+      }
       localStorage.removeItem('token');
       location.reload();
     }

@@ -41,15 +41,18 @@ exports.register = async (req, res, next) => {
 
 exports.login = async (req, res, next) => {
   try {
-    const { username, password } = req.body;
-    if (typeof username !== 'string' || typeof password !== 'string') {
-      return res.status(400).json({ error: 'username and password are required' });
+    const body = req.body || {};
+    const identifierValue = typeof body.identifier === 'string' ? body.identifier
+      : typeof body.username === 'string' ? body.username
+        : body.xid;
+    const { password } = body;
+    if (typeof identifierValue !== 'string' || typeof password !== 'string' || !identifierValue.trim()) {
+      return res.status(400).json({ error: 'username or Xid and password are required' });
     }
-    const user = await users.findByUsername(username);
+    const user = await users.findByLoginIdentifier(identifierValue.trim());
     const ok = user && (await bcrypt.compare(password, user.passwordHash));
     if (!ok) {
-      // Same message for both cases, so attackers can't tell which usernames exist
-      return res.status(401).json({ error: 'Invalid username or password' });
+      return res.status(401).json({ error: 'Invalid username/Xid or password' });
     }
     // replaces any previous session of this user; previous = where and when that session started (for the notice)
     await geo.ready;
