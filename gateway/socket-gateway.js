@@ -140,7 +140,7 @@ io.on('connection', (socket) => {
       svc.data.active--;
       svc.data.served++;
       if (reply && reply.broadcast) io.to('clients').emit(reply.broadcast.event, reply.broadcast.data);
-      if (reply && reply.deliver) io.to('user:' + reply.deliver.to).emit(reply.deliver.event, reply.deliver.data); // one user, all their tabs
+      if (reply && reply.deliver) [].concat(reply.deliver).forEach((d) => io.to('user:' + d.to).emit(d.event, d.data)); // one or many users, all their tabs
       if (reply && reply.friendshipEvent) {
         io.to('user:' + reply.friendshipEvent.to).emit(reply.friendshipEvent.event, reply.friendshipEvent.data);
       }

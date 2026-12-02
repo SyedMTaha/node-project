@@ -150,6 +150,20 @@ async function changeAlias(xid, other, alias) {
 const PENDING_USERS = 'pending:users';          // set of xids that have waiting messages (used by the 5-min mover)
 const pendingKey = (xid) => `pending:${xid}`;
 
+// "delete for everyone" notices for offline users: only uid + xids, never text; removed after the page acknowledges
+const deletedKey = (xid) => `deleted:${xid}`;
+async function deliverDeletions(xid) {
+  try {
+    const items = await redis.smembers(deletedKey(xid));
+    if (!items.length) return;
+    if (!(await push(xid, 'dm:deleted', items.map((s) => JSON.parse(s))))) return; // not acknowledged: kept
+    await redis.srem(deletedKey(xid), ...items);
+    console.log(`[message-service] ${xid}: ${items.length} delete notice(s) delivered`);
+  } catch (e) {
+    console.log('[message-service] delete notices failed:', e.message);
+  }
+}
+
 async function holdPending(msg) {
   const res = await redis.multi().zadd(pendingKey(msg.to), Date.parse(msg.sentAt), JSON.stringify(msg)).sadd(PENDING_USERS, msg.to).exec();
   const failed = res && res.find(([err]) => err);
@@ -239,6 +253,7 @@ async function deliverPending(xid) {
     console.log('[message-service] pending delivery failed:', e.message);
   } finally {
     busy.delete(xid);
+    deliverDeletions(xid); // after the held messages, so a notice never arrives before its message
   }
 }
 
@@ -409,6 +424,31 @@ socket.on('call', async ({ action, data, user }, reply) => {
       }
       console.log(`[message-service] direct ${user.xid} -> ${to}: held in Redis (offline)`);
       return reply({ ok: true, data: msg, meta: { ...meta('pending'), friendship: friendshipMeta } });
+    }
+
+    if (action === 'unsend') { // "delete for everyone": the sender is taken from the JWT, never from the page
+      const uid = data && typeof data.uid === 'string' ? data.uid : '';
+      const to = String((data && data.to) || '');
+      if (!uid || uid.length > 36 || !/^\d{9}$/.test(to)) return reply({ ok: false, error: 'need "uid" and "to" (9-digit xid)' });
+      const notice = { uid, from: user.xid, to };
+      let removed = false; // true if it was still waiting (never delivered)
+      try {
+        const items = await redis.zrange(pendingKey(to), 0, -1);
+        const mine = items.filter((s) => { const m = JSON.parse(s); return m.uid === uid && m.from === user.xid; });
+        if (mine.length) { await redis.zrem(pendingKey(to), ...mine); removed = true; }
+      } catch { /* Redis down: MySQL is still cleaned below */ }
+      const [d] = await db.execute('DELETE FROM direct_messages WHERE msg_uid = ? AND sender_xid = ?', [uid, user.xid]);
+      if (d.affectedRows) removed = true;
+      await db.execute('DELETE FROM message_media WHERE media_id = ? AND sender_xid = ?', [uid, user.xid]); // unsaved image
+      if (!onlineUsers.has(to)) {
+        try { await redis.sadd(deletedKey(to), JSON.stringify(notice)); } // delivered on their next login
+        catch { if (!removed) return reply({ ok: false, error: 'recipient is offline and the delete notice could not be stored; try again later' }); }
+      }
+      console.log(`[message-service] unsend ${uid} ${user.xid} -> ${to}: ${removed ? 'removed before delivery' : 'notice sent'}`);
+      return reply({
+        ok: true, data: notice, meta: meta(removed ? 'db' : 'direct'),
+        deliver: [{ to, event: 'dm:deleted', data: notice }, { to: user.xid, event: 'dm:deleted', data: notice }], // my other tabs too
+      });
     }
 
     if (action === 'friendships') {

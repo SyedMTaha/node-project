@@ -32,6 +32,19 @@
   .dm-status { position: static; flex: 0 0 auto; }
   .dm-meta { min-width: 0; color: var(--muted); font-size: 12px; margin: 0; overflow-wrap: anywhere; }
   .dm-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dm-menu { padding: 0 6px; border: 0; background: transparent; color: var(--muted); line-height: 1; }
+  .dm-deleted { font-style: italic; color: var(--muted); }
+  :root { --danger: #f87171; }
+  :root[data-theme="light"] { --danger: #b91c1c; }
+  /* delete menu: floats above the chat (position: fixed), so it never changes the size of a bubble */
+  .dm-popup { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 180px; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .dm-popup button { border: 0; background: transparent; color: var(--danger); text-align: left; padding: 8px 12px; border-radius: 6px; }
+  .dm-popup button:hover, .dm-popup button:focus-visible { background: var(--border); outline: none; }
+  /* confirmation in the same style as window.toast (session-watch.js), with two buttons */
+  .confirm-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 9999; max-width: calc(100% - 32px); box-sizing: border-box; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; border-radius: 8px; color: #fff; background: #1d4ed8; font: 14px system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+  .confirm-toast span { flex: 1 1 200px; }
+  .confirm-toast button { padding: 5px 12px; color: #fff; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.55); font-size: 14px; }
+  .confirm-toast button.danger { color: #b91c1c; background: #fff; border-color: #fff; font-weight: 600; }
   .dm-attachment { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
   .dm-image-name { max-width: min(240px, 100%); color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
   .dm-preview { display: block; max-width: min(240px, 100%); max-height: 240px; border-radius: 9px; margin-top: 8px; }
@@ -202,6 +215,8 @@
   const rows = new Map(); // message id -> <li>
   const directMessages = [];
   let activeConversation = null;
+  let openMenu = null;     // the delete popup that is open (only one at a time)
+  let closeConfirm = null; // closes the open confirmation toast
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   const profileImages = new Map();
 
@@ -495,6 +510,13 @@
       });
       renderConversation();
     });
+    socket.on('dm:deleted', async (notices, ack) => { // "delete for everyone" from the sender (live or held while offline)
+      for (const n of [].concat(notices)) {
+        const m = directMessages.find((x) => x.uid === n.uid && x.from === n.from); // only the real sender can delete
+        if (m && !m.deleted) await markDeleted(m);
+      }
+      if (typeof ack === 'function') ack('ok');
+    });
     socket.on('friendship:request', () => refreshFriendships());
     socket.on('friendship:update', () => refreshFriendships());
     socket.on('presence:list', showOnline); // who is online right now
@@ -567,6 +589,7 @@
     return saveMessageLocally(record);
   }
   function renderConversation() {
+    closeDeleteMenu(); // its ⋯ button is about to be redrawn
     const inbox = $('inbox');
     inbox.textContent = '';
     if (!activeConversation) {
@@ -604,11 +627,16 @@
     const body = document.createElement('div');
     body.className = 'dm-copy';
     body.textContent = m.text || '';
+    if (m.deleted) { body.textContent = m.mine ? 'You deleted this message' : 'This message was deleted'; body.classList.add('dm-deleted'); }
     const b = document.createElement('span');
     setDmStatus(b, m.status, m.note);
     const header = document.createElement('div');
     header.className = 'dm-header';
-    header.append(sender, b);
+    const menu = document.createElement('button');
+    menu.type = 'button'; menu.className = 'dm-menu'; menu.textContent = '⋯'; menu.title = 'Delete';
+    menu.setAttribute('aria-haspopup', 'menu');
+    menu.onclick = () => openDeleteMenu(m, menu);
+    header.append(sender, b, menu);
     bubble.append(header);
     if (body.textContent) bubble.append(body);
     if (m.attachment) {
@@ -645,6 +673,108 @@
     }
     li.append(avatar, bubble);
     $('inbox').append(li);
+  }
+
+  // delete menu as a popup next to the ⋯ button; closes on an outside click, Escape, scrolling or resizing
+  function closeDeleteMenu() {
+    if (openMenu) { openMenu.remove(); openMenu = null; }
+  }
+  function openDeleteMenu(m, button) {
+    const wasOpenFor = openMenu && openMenu.dataset.uid;
+    closeDeleteMenu();
+    if (wasOpenFor === m.uid) return; // second click on the same ⋯ just closes it
+    const box = document.createElement('div');
+    box.className = 'dm-popup';
+    box.setAttribute('role', 'menu');
+    box.dataset.uid = m.uid;
+    const add = (label, fn) => {
+      const item = document.createElement('button');
+      item.type = 'button'; item.setAttribute('role', 'menuitem'); item.textContent = label;
+      item.onclick = () => { closeDeleteMenu(); fn(); };
+      box.append(item);
+    };
+    add('Delete for me', () => deleteForMe(m));
+    if (m.mine && !m.deleted) add('Delete for everyone', () => deleteForEveryone(m));
+    document.body.append(box);
+    // below the button, right edges lined up; above it when there is no room at the bottom of the window
+    const r = button.getBoundingClientRect();
+    const left = Math.min(Math.max(8, r.right - box.offsetWidth), innerWidth - box.offsetWidth - 8);
+    const top = r.bottom + 4 + box.offsetHeight > innerHeight - 8 ? r.top - box.offsetHeight - 4 : r.bottom + 4;
+    box.style.left = left + 'px';
+    box.style.top = Math.max(8, top) + 'px';
+    openMenu = box;
+    box.querySelector('button').focus();
+  }
+  document.addEventListener('click', (event) => {
+    if (openMenu && !openMenu.contains(event.target) && !event.target.closest('.dm-menu')) closeDeleteMenu();
+  });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeDeleteMenu(); });
+  $('inbox').addEventListener('scroll', closeDeleteMenu);
+  window.addEventListener('resize', closeDeleteMenu);
+
+  // our toast style with Cancel / confirm buttons instead of the browser's confirm(); resolves true or false
+  function confirmToast(text, okLabel) {
+    if (closeConfirm) closeConfirm(false); // only one question at a time
+    return new Promise((resolve) => {
+      const t = document.createElement('div');
+      t.className = 'confirm-toast';
+      t.setAttribute('role', 'alertdialog');
+      t.setAttribute('aria-label', text);
+      const message = document.createElement('span');
+      message.textContent = text;
+      const cancel = document.createElement('button');
+      cancel.type = 'button'; cancel.textContent = 'Cancel';
+      const ok = document.createElement('button');
+      ok.type = 'button'; ok.className = 'danger'; ok.textContent = okLabel;
+      const onKey = (event) => { if (event.key === 'Escape') finish(false); };
+      const finish = (answer) => {
+        t.remove();
+        document.removeEventListener('keydown', onKey);
+        closeConfirm = null;
+        resolve(answer);
+      };
+      cancel.onclick = () => finish(false);
+      ok.onclick = () => finish(true);
+      document.addEventListener('keydown', onKey);
+      t.append(message, cancel, ok);
+      document.body.append(t);
+      closeConfirm = finish;
+      cancel.focus(); // the safe choice is focused, like a normal dialog
+    });
+  }
+
+  // only this device: remove the message (and its saved image) from IndexedDB
+  async function deleteForMe(m) {
+    if (!(await confirmToast('Delete this message for you? It is removed from this device only.', 'Delete for me'))) return;
+    const mediaId = m.attachment && m.attachment.mediaId;
+    if (mediaId && !m.mine && !m.imageSaved) { // never saved: tell the server it can drop its copy
+      fetch('/api/media/' + encodeURIComponent(mediaId) + '/downloaded', { method: 'POST', headers: { Authorization: 'Bearer ' + readToken() } }).catch(() => {});
+    }
+    directMessages.splice(directMessages.indexOf(m), 1);
+    try {
+      await idb('messages', 'readwrite', (store) => { store.delete([me.xid, m.uid]); });
+      if (mediaId) { await idb('media', 'readwrite', (store) => { store.delete([me.xid, mediaId]); }); await loadLocalImages(); }
+    } catch (error) { window.toast('Could not delete it from this device: ' + error.message); }
+    renderConversation();
+  }
+
+  async function deleteForEveryone(m) {
+    if (!(await confirmToast('Delete this message for everyone? It is removed from both devices.', 'Delete for everyone'))) return;
+    const r = await call('message:unsend', { uid: m.uid, to: m.to });
+    if (!r.ok) return window.toast(r.error || 'Could not delete the message.');
+    await markDeleted(m);
+  }
+
+  // keep the bubble as "This message was deleted", drop the text and the image
+  async function markDeleted(m) {
+    const mediaId = m.attachment && m.attachment.mediaId;
+    Object.assign(m, { deleted: true, text: '', attachment: null, imageSaved: false });
+    await saveMessageLocally(m);
+    if (mediaId) {
+      await idb('media', 'readwrite', (store) => { store.delete([me.xid, mediaId]); }).catch(() => {});
+      await loadLocalImages();
+    }
+    renderConversation();
   }
 
   // received image: download it, save it on this device, THEN tell the server it may delete its copy

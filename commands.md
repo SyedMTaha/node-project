@@ -492,6 +492,19 @@ button added next to Reconnect.
 **[not run yet]** "storage full" eviction (oldest images first, then the oldest
 50 messages); not easy to trigger by hand.
 
+PM2 (full steps in `DEMO.md`; PM2 is installed only in the project, so use
+`npx pm2 ...` or `npm run pm2:status | pm2:restart | pm2:stop | pm2:delete`).
+**[verified]** 1 Dec 2026, DEMO.md steps 2-3: `npm run pm2:status` showed the six
+apps online with 0 restarts; logs (`logs/pm2-<name>-out-<id>.log`, PM2 adds the
+id) showed the gateway on 6100 with auth events on udp 4001 and the message
+service registered, `MySQL connected`, `connected to gateway`, no Redis error;
+`/__lb/status` gave all three instances healthy with `http` and `udp` true
+(ip-hash). The `[lb] udp: 300x DOWN` lines right after the start are normal: the
+balancer starts about 4 s before the instances send their first heartbeat, and
+they turn UP 2 s later.
+**[not run yet]** DEMO.md steps 4-7: auto-restart after `Stop-Process`, failover
+with `pm2 stop instance-3002`, demo flow and integration test under PM2.
+
 ## 11. Troubleshooting
 
 | Symptom | Likely cause |
