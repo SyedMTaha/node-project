@@ -79,14 +79,18 @@ websocket/index.js - Handles WebSocket connections and messages
 - 58. PM2 (Process Manager for node.js)
 - 59. UDID (Unique device identifier)
 - 60. Stored Procedures in MySql 
-- 61. Collation in stored procedures
-- 62. Find in whole directory CTRL + SHIFT + F
-- 63. Go to line CTRL + P + : + line number or CTRL + G
-- 63. Code commit check
-- 64. Ingress (the entry gate of the production Kubernetes cluster)
-- 65. IndexedDB (any type, variable space based free disk space, asynchronous )
-- 66. Localstorage (JSON format, only 5 MB, synchronous)
-
+- 61. Collation in stored procedures (comparision)
+- 62. utf8mb4_general_ci (older character set)
+- 63. utf8mb4_0900_ai_ci (newer character set with case insensitive and accent insensitive)
+- 64. Find in whole directory CTRL + SHIFT + F
+- 65. Go to line CTRL + P + : + line number or CTRL + G
+- 66. Code commit check
+- 67. Ingress (the entry gate of the production Kubernetes cluster)
+- 68. IndexedDB (any type, variable space based free disk space, asynchronous )
+- 69. Localstorage (JSON format, only 5 MB, synchronous)
+- 70. Appended URL's
+- 71. Outbound vs Inbound endpoints
+- 72. Cold/Warm cache (no data/ yes data)
 
 
 
