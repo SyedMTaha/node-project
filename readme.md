@@ -139,3 +139,5 @@ Sprint 31: (04 DEC - 24 DEC)
 
 Sprint 32: (28 DEC - 14 JAN)
 - IIS Manager introduction and api deployment
+- Group event syncing issues
+- Employee resetPin and privilleges event issue
