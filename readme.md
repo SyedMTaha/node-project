@@ -91,11 +91,12 @@ websocket/index.js - Handles WebSocket connections and messages
 - 70. Appended URL's
 - 71. Outbound vs Inbound endpoints
 - 72. Cold/Warm cache (no data/ yes data)
+- 73. IIS (Internet Information Services) web server built into windows uses .NET app
 
 
 
 
-- Sprint 28: (5-22 OCT)
+- Sprint 28: (05 OCT - 22 OCT)
 - Load Balancer implementation.
 - Multiple Sockets interconnections.
 - Dgram implementation.
@@ -124,3 +125,17 @@ Sprint 30: (16 NOV - 3 DEC)
 - App notification issue
 - Call push notification issue
 - Call reject issue user is busy
+
+
+Sprint 31: (04 DEC - 24 DEC)
+- Shifting from local to Dev URL's
+- Dev DB connection
+- Cross platform syncing
+- Single device login only
+- Delete for me event issue
+- Terminate admin event issue
+- sync user setting event issue
+
+
+Sprint 32: (28 DEC - 14 JAN)
+- IIS Manager introduction and api deployment
